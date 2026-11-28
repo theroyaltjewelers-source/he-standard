@@ -53,6 +53,7 @@ export default async function Journal({ searchParams }: PageProps<"/journal">) {
         <Link href="/journal" className={`rounded-[7px] px-3 py-1.5 text-sm ${view === "list" ? "bg-surface-2" : "text-ivory-dim"}`}>List</Link>
         <Link href="/journal?view=calendar" className={`rounded-[7px] px-3 py-1.5 text-sm ${view === "calendar" ? "bg-surface-2" : "text-ivory-dim"}`}>Calendar</Link>
       </div>
+      <Link href="/journal-export" className="mb-6 ml-3 inline-block text-sm text-ivory-dim hover:text-ivory">Export all as PDF</Link>
       {view === "calendar" ? (
         <section aria-label="Calendar">
           <div className="mb-3 flex items-center justify-between">
