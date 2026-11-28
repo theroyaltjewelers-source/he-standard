@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // Long journal entries are sent through a Server Action. The default 1 MB
   // request limit is raised so an entry at the 1,000,000-character cap (plus
   // the other form fields) always fits. Vercel itself accepts up to 4.5 MB.
+  // Fonts read at runtime by the Reflection PDF export.
+  outputFileTracingIncludes: {
+    "/journal-export/pdf": ["./src/app/journal-export/pdf/fonts/**"],
+  },
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
   },

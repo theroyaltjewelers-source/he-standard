@@ -2,24 +2,10 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { formatInZone, formatLocalDate } from "@/lib/time";
 import { GUIDED_MODES } from "@/lib/reflection";
-import type { JournalEntry } from "@/lib/types";
+import { loadJournalExport } from "@/lib/journal-export";
 import { PrintButton } from "./print-button";
 
 export const metadata = { title: "Reflection export" };
-
-type Refl = { id: string; entry_id: string; reflection: string; questions: unknown; model: string | null; created_at: string };
-
-/** Reads every row of a table in pages, so nothing is cut off at the API's row cap. */
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const size = 500;
-  const out: T[] = [];
-  for (let from = 0; ; from += size) {
-    const { data, error } = await page(from, from + size - 1);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < size) return out;
-  }
-}
 
 /**
  * Every Reflection entry, oldest first, with its dates, times, mood, energy,
@@ -28,15 +14,9 @@ async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[
 export default async function JournalExport() {
   const { supabase, profile } = await requireUser();
   const tz = profile.timezone;
-  const entries = await all<JournalEntry>((a, b) => supabase.from("journal_entries").select("*")
-    .order("entry_date", { ascending: true }).order("created_at", { ascending: true }).order("id").range(a, b));
-  const refls = await all<Refl>((a, b) => supabase.from("journal_reflections").select("id,entry_id,reflection,questions,model,created_at")
-    .order("created_at", { ascending: true }).order("id").range(a, b));
-  const byEntry = new Map<string, Refl[]>();
-  for (const r of refls) byEntry.set(r.entry_id, [...(byEntry.get(r.entry_id) ?? []), r]);
+  const { entries, reflections: refls, byEntry, words } = await loadJournalExport(supabase);
 
   const when = (iso: string) => formatInZone(iso, tz, "EEEE, MMMM d, yyyy 'at' h:mm:ss a");
-  const words = entries.reduce((n, e) => n + (e.body.trim() ? e.body.trim().split(/\s+/).length : 0), 0);
   const tzName = tz.replace(/_/g, " ");
 
   const paper: React.CSSProperties = { background: "#fff", color: "#16171a", minHeight: "100dvh", fontFamily: "var(--font-geist-sans), system-ui, sans-serif" };
@@ -51,10 +31,14 @@ export default async function JournalExport() {
       `}</style>
       <div style={{ maxWidth: 760, margin: "0 auto", padding: "max(env(safe-area-inset-top), 24px) 20px 60px" }}>
         <div className="no-print" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 28, padding: 14, border: "1px solid #ddd", borderRadius: 12, background: "#f6f6f3" }}>
+          <a href="/journal-export/pdf" target="_blank" rel="noopener"
+            style={{ background: "#0f5c46", color: "#fff", borderRadius: 10, padding: "12px 18px", fontSize: 16, fontWeight: 600, textDecoration: "none" }}>
+            Download PDF
+          </a>
           <PrintButton />
           <Link href="/journal" style={{ color: "#55565e", fontSize: 15 }}>Back to Reflection</Link>
           <p style={{ ...meta, margin: 0, flexBasis: "100%" }}>
-            On iPhone: tap Save as PDF, then tap the share button at the top of the print preview and choose Save to Files. On a computer, choose “Save as PDF” as the printer.
+            Download PDF opens the file; tap the share button and choose Save to Files. Print uses your device’s print sheet instead (in Safari or on a computer).
           </p>
         </div>
 
